@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EasyPDF — PDF Tools</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo"><img src="/mnt/data/eassypdf.png" alt="EasyPDF Logo">EasyPDF</div>
+  <nav>
+    <a href="#" class="active">Merge PDF</a>
+    <a href="#">Split PDF</a>
+    <a href="#">Compress PDF</a>
+    <a href="#">Convert PDF</a>
+    <a href="#">All Tools</a>
+  </nav>
+  <div class="auth">
+    <a href="#">Login</a>
+    <a href="#" class="signup">Sign Up</a>
+  </div>
+</header>
+
+<section class="hero">
+  <h1>PDF Tools — Merge, Split, Convert, Compress</h1>
+  <p>Drag & drop multiple PDFs, reorder, and perform operations with ease.</p>
+
+  <div class="upload-box" id="uploadBox">
+    <input type="file" id="pdfFiles" multiple hidden accept="application/pdf">
+    <div id="fileList"></div>
+    <button id="selectBtn">Select PDF Files</button>
+    <div class="hint">or drag & drop files here (reorder by dragging)</div>
+  </div>
+
+  <div style="margin-top:20px;">
+    <button id="mergeBtn">Merge PDFs</button>
+    <button id="splitBtn">Split PDFs</button>
+    <button id="convertBtn">Convert to PNG</button>
+    <button id="compressBtn">Compress PDFs</button>
+  </div>
+
+  <div id="progressContainer">
+    <div id="progressBar"></div>
+  </div>
+</section>
+
+<footer>
+  © 2025 EasyPDF.online — One Place for All Your PDF Needs
+</footer>
+
+<script>
+const fileList = document.getElementById("fileList");
+const pdfFiles = document.getElementById("pdfFiles");
+const selectBtn = document.getElementById("selectBtn");
+const uploadBox = document.getElementById("uploadBox");
+const mergeBtn = document.getElementById("mergeBtn");
+const splitBtn = document.getElementById("splitBtn");
+const convertBtn = document.getElementById("convertBtn");
+const compressBtn = document.getElementById("compressBtn");
+const progressContainer = document.getElementById("progressContainer");
+const progressBar = document.getElementById("progressBar");
+
+let filesToUpload = [];
+
+function renderFiles() {
+  fileList.innerHTML = "";
+  filesToUpload.forEach((file, idx) => {
+    const div = document.createElement("div");
+    div.textContent = file.name;
+    div.draggable = true;
+
+    div.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", idx));
+    div.addEventListener("dragover", e => e.preventDefault());
+    div.addEventListener("drop", e => {
+      e.preventDefault();
+      const oldIdx = e.dataTransfer.getData("text/plain");
+      const temp = filesToUpload[oldIdx];
+      filesToUpload.splice(oldIdx,1);
+      filesToUpload.splice(idx,0,temp);
+      renderFiles();
+    });
+
+    fileList.appendChild(div);
+  });
+}
+
+selectBtn.addEventListener("click", () => pdfFiles.click());
+pdfFiles.addEventListener("change", e => {
+  filesToUpload = Array.from(e.target.files);
+  renderFiles();
+});
+
+uploadBox.addEventListener("dragover", e => e.preventDefault());
+uploadBox.addEventListener("drop", e => {
+  e.preventDefault();
+  filesToUpload = Array.from(e.dataTransfer.files);
+  renderFiles();
+});
+
+async function handleAction(endpoint, filename) {
+  if(!filesToUpload.length) return alert("Select PDF files first!");
+  const formData = new FormData();
+  filesToUpload.forEach(f => formData.append("pdfs", f));
+
+  progressContainer.style.display = "block";
+  progressBar.style.width = "0%";
+
+  try {
+    const res = await fetch(endpoint, { method:"POST", body:formData });
+    progressBar.style.width = "100%";
+
+    if(!res.ok) throw new Error("Server error");
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    filesToUpload = [];
+    renderFiles();
+    progressContainer.style.display = "none";
+  } catch(err) {
+    alert(err.message);
+    progressContainer.style.display = "none";
+  }
+}
+
+mergeBtn.addEventListener("click", ()=>handleAction("/merge","merged.pdf"));
+splitBtn.addEventListener("click", ()=>handleAction("/split","split_pages.zip"));
+convertBtn.addEventListener("click", ()=>handleAction("/convert","converted_images.zip"));
+compressBtn.addEventListener("click", ()=>handleAction("/compress","compressed.pdf"));
+</script>
+</body>
+</html>
